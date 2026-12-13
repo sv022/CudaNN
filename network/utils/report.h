@@ -67,7 +67,7 @@ void save_report(
         "    \"trainDataSize\": " + std::to_string(train_data_size) + ",\n"
         "    \"valFraction\": " + std::to_string(val_fraction) + ",\n"
         "    \"testDataSize\": " + std::to_string(test_data_size) + ",\n"
-        "    \"testAccuracy\": " + std::to_string(test_accuracy) + ",\n"
+        "    \"testAccuracy\": " + (test_data_size > 0 ? std::to_string(test_accuracy) : "null") + ",\n"
         "    \"trainLossHistory\": " + json_train_loss_history + ",\n"
         "    \"valLossHistory\": " + json_val_loss_history + ",\n"
         "    \"testTargets\": " + json_test_targets + ",\n"

@@ -1,4 +1,5 @@
 #include<string>
+#include<stdexcept>
 #include"network.cu"
 #include"utils/report.h"
 
@@ -18,6 +19,10 @@ void train(
     std::string current_directory,
     std::string report_file_name
 ) {
+    if (test_data_size < 0) {
+        throw std::invalid_argument("Test data size cannot be negative.");
+    }
+
     NeuralNetwork model(structure);
 
     float* train_loss_history = (float*)malloc(sizeof(float) * epochs);
@@ -34,12 +39,19 @@ void train(
 
     model.train(train_data, train_data_size, epochs, batch_size, train_loss_history, val_loss_history, val_fraction, checkpoint_filename);
     
-    int* test_targets = (int*)malloc(sizeof(int) * test_data_size);
-    int* test_guesses = (int*)malloc(sizeof(int) * test_data_size);
+    int* test_targets = nullptr;
+    int* test_guesses = nullptr;
 
     if (weights_mode == WeightsMode::Best) model.load_weights(checkpoint_filename);
-    float accuracy = model.test(test_data, test_data_size, test_targets, test_guesses);
-    std::cout << (weights_mode == WeightsMode::Best ? "Best" : "Final") << " test accuracy: " << accuracy * 100.0f << "%" << std::endl;
+    float accuracy = 0.0f;
+    if (test_data_size > 0) {
+        test_targets = (int*)malloc(sizeof(int) * test_data_size);
+        test_guesses = (int*)malloc(sizeof(int) * test_data_size);
+        accuracy = model.test(test_data, test_data_size, test_targets, test_guesses);
+        std::cout << (weights_mode == WeightsMode::Best ? "Best" : "Final") << " test accuracy: " << accuracy * 100.0f << "%" << std::endl;
+    } else {
+        std::cout << "Test skipped (TEST_SIZE=0)." << std::endl;
+    }
 
     if (weights_mode == WeightsMode::Final) {
         model.save_weights(saved_weights_filename);
