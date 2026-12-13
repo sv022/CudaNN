@@ -13,8 +13,11 @@ void save_report(
     float val_fraction,
     int test_data_size,
     float test_accuracy,
+    float val_accuracy,
     float* train_loss_history,
     float* val_loss_history,
+    float* train_accuracy_history,
+    float* val_accuracy_history,
     int* test_targets,
     int* test_guesses,
     std::string saved_weights,
@@ -42,21 +45,33 @@ void save_report(
 
     std::string json_train_loss_history = "[";
     std::string json_val_loss_history = "[";
+    std::string json_train_accuracy_history = "[";
+    std::string json_val_accuracy_history = "[";
 
     for (int i = 0; i < epochs; ++i) {
-        if (i > 0) json_train_loss_history += ", ";
+        if (i > 0) {
+            json_train_loss_history += ", ";
+            json_train_accuracy_history += ", ";
+        }
         json_train_loss_history += std::to_string(train_loss_history[i]);
+        json_train_accuracy_history += std::to_string(train_accuracy_history[i]);
     }
 
     json_train_loss_history += "]";
+    json_train_accuracy_history += "]";
     
-    if (val_fraction > 0) 
+    if (val_accuracy >= 0.0f)
     for (int i = 0; i < epochs; ++i) {
-        if (i > 0) json_val_loss_history += ", ";
+        if (i > 0) {
+            json_val_loss_history += ", ";
+            json_val_accuracy_history += ", ";
+        }
         json_val_loss_history += std::to_string(val_loss_history[i]);
+        json_val_accuracy_history += std::to_string(val_accuracy_history[i]);
     }
 
     json_val_loss_history += "]";
+    json_val_accuracy_history += "]";
 
     
     std::string json_content = 
@@ -68,8 +83,11 @@ void save_report(
         "    \"valFraction\": " + std::to_string(val_fraction) + ",\n"
         "    \"testDataSize\": " + std::to_string(test_data_size) + ",\n"
         "    \"testAccuracy\": " + (test_data_size > 0 ? std::to_string(test_accuracy) : "null") + ",\n"
+        "    \"valAccuracy\": " + (val_accuracy >= 0.0f ? std::to_string(val_accuracy) : "null") + ",\n"
         "    \"trainLossHistory\": " + json_train_loss_history + ",\n"
         "    \"valLossHistory\": " + json_val_loss_history + ",\n"
+        "    \"trainAccuracyHistory\": " + json_train_accuracy_history + ",\n"
+        "    \"valAccuracyHistory\": " + json_val_accuracy_history + ",\n"
         "    \"testTargets\": " + json_test_targets + ",\n"
         "    \"testGuesses\": " + json_test_guesses + ",\n"
         "    \"savedWeights\": " + (saved_weights == "" ? "null" : "\"" + saved_weights + "\"") + "\n"

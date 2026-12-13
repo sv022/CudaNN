@@ -27,6 +27,8 @@ void train(
 
     float* train_loss_history = (float*)malloc(sizeof(float) * epochs);
     float* val_loss_history = (float*)malloc(sizeof(float) * epochs);
+    float* train_accuracy_history = (float*)malloc(sizeof(float) * epochs);
+    float* val_accuracy_history = (float*)malloc(sizeof(float) * epochs);
 
     if (weights_path != "-"){
         model.load_weights(weights_path);
@@ -37,7 +39,8 @@ void train(
     
     std::string checkpoint_filename = (weights_mode == WeightsMode::Best ? saved_weights_filename : "");
 
-    model.train(train_data, train_data_size, epochs, batch_size, train_loss_history, val_loss_history, val_fraction, checkpoint_filename);
+    float val_accuracy = -1.0f;
+    model.train(train_data, train_data_size, epochs, batch_size, train_loss_history, val_loss_history, val_fraction, checkpoint_filename, &val_accuracy, train_accuracy_history, val_accuracy_history);
     
     int* test_targets = nullptr;
     int* test_guesses = nullptr;
@@ -69,8 +72,11 @@ void train(
         val_fraction,
         test_data_size,
         accuracy,
+        val_accuracy,
         train_loss_history,
         val_loss_history,
+        train_accuracy_history,
+        val_accuracy_history,
         test_targets,
         test_guesses,
         saved_weights_filename,
@@ -79,6 +85,8 @@ void train(
 
     free(train_loss_history);
     free(val_loss_history);
+    free(train_accuracy_history);
+    free(val_accuracy_history);
     free(test_targets);
     free(test_guesses);
 }

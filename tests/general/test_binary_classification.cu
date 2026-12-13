@@ -1,9 +1,12 @@
-#include "../../network/network.cu"
+#include "../../network/train.cu"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iterator>
+#include <sstream>
 #include <string>
 #include <vector>
 #ifdef _WIN32
@@ -64,6 +67,22 @@ static void write_ppm(const std::string& path, uint8_t value) {
     file.write(pixels, 3);
 }
 
+static std::vector<float> read_history(const std::string& json, const std::string& name) {
+    const size_t key = json.find("\"" + name + "\": [");
+    if (key == std::string::npos) return {};
+    const size_t begin = json.find('[', key);
+    const size_t end = json.find(']', begin);
+    std::istringstream values(json.substr(begin + 1, end - begin - 1));
+    std::vector<float> history;
+    float value;
+    char comma;
+    while (values >> value) {
+        history.push_back(value);
+        values >> comma;
+    }
+    return history;
+}
+
 int main() {
     const char* csv_path = "_tmp_binary.csv";
     const char* bin_path = "_tmp_binary.bin";
@@ -72,7 +91,7 @@ int main() {
 
     {
         std::ofstream file(csv_path);
-        file << "label,pixel\n0,0\n1,1\n";
+        file << "label,pixel\n0,0\n1,1\n0,0\n1,1\n";
     }
     write_bin(bin_path);
 
@@ -140,6 +159,91 @@ int main() {
         const float multi_accuracy = multi.test(csv_path, 2, targets, guesses);
         CHECK(multi_accuracy == 1.f && targets[0] == 0 && targets[1] == 1,
               "multiclass test still reads one-hot labels");
+
+        const std::string run_dir = "_tmp_binary_run";
+#ifdef _WIN32
+        _mkdir(run_dir.c_str());
+        _mkdir((run_dir + "/runs").c_str());
+#else
+        mkdir(run_dir.c_str(), 0755);
+        mkdir((run_dir + "/runs").c_str(), 0755);
+#endif
+        train(&structure, 3, 2, 4, 0.5f, 0, csv_path, "-", WeightsMode::Best,
+              "-", run_dir, "binary_validation");
+
+        const std::string report_path = run_dir + "/runs/binary_validation.run.json";
+        const std::string checkpoint_path = run_dir + "/runs/binary_validation.bin";
+        std::ifstream report(report_path);
+        const std::string json((std::istreambuf_iterator<char>(report)), std::istreambuf_iterator<char>());
+        const std::string key = "\"valAccuracy\": ";
+        const size_t pos = json.find(key);
+        const bool saved = pos != std::string::npos && json.substr(pos + key.size(), 4) != "null";
+        CHECK(saved && json.find("\"testAccuracy\": null") != std::string::npos,
+              "training without test data saves validation accuracy and null test accuracy");
+        const auto train_history = read_history(json, "trainAccuracyHistory");
+        const auto val_history = read_history(json, "valAccuracyHistory");
+        CHECK(train_history.size() == 3 && val_history.size() == 3 &&
+              std::all_of(train_history.begin(), train_history.end(), [](float v) { return v >= 0.f && v <= 1.f; }) &&
+              std::all_of(val_history.begin(), val_history.end(), [](float v) { return v >= 0.f && v <= 1.f; }),
+              "report contains train and validation accuracy for every epoch");
+        if (saved) {
+            const float recorded_accuracy = std::stof(json.substr(pos + key.size()));
+            CHECK(val_history.size() == 3 &&
+                  std::fabs(recorded_accuracy - *std::max_element(val_history.begin(), val_history.end())) < 1e-6f,
+                  "best validation accuracy matches the epoch history");
+            NeuralNetwork best(&structure);
+            best.load_weights(checkpoint_path);
+            DatasetFile split(csv_path, 4, 1, 1, 1, 0.5f);
+            split.use_val();
+            int correct = 0;
+            for (int i = 0; i < split.get_val_size(); ++i) {
+                if (best.predict(split.image_batch) == (int)split.target_batch[0]) ++correct;
+                if (i + 1 < split.get_val_size()) split.next_batch();
+            }
+            CHECK(std::fabs(recorded_accuracy - (float)correct / split.get_val_size()) < 1e-6f,
+                  "reported validation accuracy belongs to the saved best checkpoint");
+        }
+
+        train(&structure, 1, 2, 4, 0.0f, 0, csv_path, "-", WeightsMode::Best,
+              "-", run_dir, "binary_no_validation");
+        const std::string no_val_report = run_dir + "/runs/binary_no_validation.run.json";
+        const std::string no_val_checkpoint = run_dir + "/runs/binary_no_validation.bin";
+        std::ifstream no_val_file(no_val_report);
+        const std::string no_val_json((std::istreambuf_iterator<char>(no_val_file)), std::istreambuf_iterator<char>());
+        CHECK(no_val_json.find("\"valAccuracy\": null") != std::string::npos &&
+              no_val_json.find("\"testAccuracy\": null") != std::string::npos &&
+              no_val_json.find("\"valLossHistory\": []") != std::string::npos &&
+              read_history(no_val_json, "valAccuracyHistory").empty() &&
+              read_history(no_val_json, "trainAccuracyHistory").size() == 1,
+              "no validation leaves an empty validation accuracy history");
+
+        train(&structure, 2, 2, 4, 0.5f, 0, csv_path, "-", WeightsMode::Final,
+              "-", run_dir, "binary_final_validation");
+        const std::string final_report = run_dir + "/runs/binary_final_validation.run.json";
+        const std::string final_weights = run_dir + "/runs/binary_final_validation.bin";
+        std::ifstream final_file(final_report);
+        const std::string final_json((std::istreambuf_iterator<char>(final_file)), std::istreambuf_iterator<char>());
+        const auto final_history = read_history(final_json, "valAccuracyHistory");
+        const size_t final_pos = final_json.find(key);
+        CHECK(final_pos != std::string::npos && final_history.size() == 2 &&
+              std::fabs(std::stof(final_json.substr(final_pos + key.size())) - final_history.back()) < 1e-6f,
+              "final validation accuracy matches the last epoch");
+        report.close();
+        no_val_file.close();
+        final_file.close();
+        std::remove(report_path.c_str());
+        std::remove(checkpoint_path.c_str());
+        std::remove(no_val_report.c_str());
+        std::remove(no_val_checkpoint.c_str());
+        std::remove(final_report.c_str());
+        std::remove(final_weights.c_str());
+#ifdef _WIN32
+        _rmdir((run_dir + "/runs").c_str());
+        _rmdir(run_dir.c_str());
+#else
+        rmdir((run_dir + "/runs").c_str());
+        rmdir(run_dir.c_str());
+#endif
     } catch (const std::exception& e) {
         std::cerr << "[FAIL] unexpected exception: " << e.what() << "\n";
         ++failed;

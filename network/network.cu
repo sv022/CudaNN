@@ -58,7 +58,7 @@ private:
     void forward(float *inputs, int current_batch_size);
     void backward(float *inputs, float *targets, int current_batch_size);
     int predict(float *input);
-    void train(std::string data, int data_size, int epochs, int batch_size, float* train_loss_by_epoch, float* val_loss_by_epoch, float val_fraction = 0.0f, std::string checkpoint_path = "");
+    void train(std::string data, int data_size, int epochs, int batch_size, float* train_loss_by_epoch, float* val_loss_by_epoch, float val_fraction = 0.0f, std::string checkpoint_path = "", float* val_accuracy = nullptr, float* train_accuracy_history = nullptr, float* val_accuracy_history = nullptr);
     float test(std::string filePath, int data_size, int* test_targets, int* test_guesses);
 
     void get_outputs(float* dst) const { std::memcpy(dst, layers.back()->outputs, (size_t)output_nodes * sizeof(float)); };
@@ -284,8 +284,9 @@ void NeuralNetwork::backward(float * /*inputs*/, float *targets, int current_bat
 }
 
 
-void NeuralNetwork::train(std::string data, int data_size, int epochs, int batch_size, float* train_loss_by_epoch, float* val_loss_by_epoch, float val_fraction, std::string checkpoint_path) {
+void NeuralNetwork::train(std::string data, int data_size, int epochs, int batch_size, float* train_loss_by_epoch, float* val_loss_by_epoch, float val_fraction, std::string checkpoint_path, float* val_accuracy, float* train_accuracy_history, float* val_accuracy_history) {
     DatasetFile train_file(data, data_size, input_shape, output_nodes, batch_size, val_fraction);
+    if (val_accuracy) *val_accuracy = -1.0f;
 
     int num_batches = train_file.get_train_num_batches();
     int progress_tick = num_batches / 100;
@@ -337,6 +338,8 @@ void NeuralNetwork::train(std::string data, int data_size, int epochs, int batch
 
         float train_loss = total_loss / (float)(train_file.get_train_size());
         train_loss_by_epoch[epoch - 1] = train_loss;
+        if (train_accuracy_history)
+            train_accuracy_history[epoch - 1] = (float)correct / (float)train_file.get_train_size();
         train_epoch_loss = train_loss;
 
         if (!do_validation) {
@@ -375,9 +378,13 @@ void NeuralNetwork::train(std::string data, int data_size, int epochs, int batch
         float val_loss = val_total_loss / (float)(train_file.get_val_size());
 
         val_loss_by_epoch[epoch - 1] = val_loss;
+        const float epoch_val_accuracy = (float)val_correct / (float)train_file.get_val_size();
+        if (val_accuracy_history) val_accuracy_history[epoch - 1] = epoch_val_accuracy;
         val_epoch_loss = val_loss;
 
         const bool improved = val_correct > best_correct || (val_correct == best_correct && val_loss < best_loss);
+        if (val_accuracy && (!save_best || improved))
+            *val_accuracy = epoch_val_accuracy;
         if (improved && save_best) {
             save_weights(checkpoint_path);
             best_correct = val_correct;
