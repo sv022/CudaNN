@@ -113,3 +113,7 @@ Module `file.cuh` provides data loaders for several dataset formats. For more de
 |  csv   | float  | CHW RGB | Header as first row;<br>Pixels normalized by 255  |
 |  bin   | uint8  | CHW RGB | Includes dataset meta  |
 |  raw   |  raw   | CHW RGB | Uses `labels.txt` to process folder  |
+
+## Local C inference experiment
+
+`c_infer/infer.c` is a single C99 program for the fixed PlanesNet binary classifier: `20x20x3 -> conv3x3 64 -> ReLU -> pool2 -> conv3x3 32 -> ReLU -> pool2 -> dense 288x64 -> ReLU -> dense 64x1 -> sigmoid`. It reads a dataset with 20x20x3 CHW uint8 images, reports accuracy and the confusion matrix, and can save per-image probabilities to CSV. The program supports float32 and int8 weights, with batch size 1. Compile it normally for separate convolution, ReLU and pooling steps, or with `PLANES_FUSED=1` to compute each pooled value directly without storing convolution maps.
