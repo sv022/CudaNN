@@ -40,7 +40,7 @@ conv_28x28x1_3_16_1_0-activation_relu-pool_26x26x16_2_2-conv_13x13x16_3_32_1_0-a
 
 Args list for training:
 ```sh
-<mode (TRAIN=1)> <layer_config_string> <optimizer> <learning_rate> <loss_function> <epochs> <batch_size> <train_data_size> <test_data_size> <train_data_path> <test_data_path> <weights_mode> <current_dir> <report_file_name>
+<mode (TRAIN=1)> <layer_config_string> <optimizer> <learning_rate> <loss_function> <epochs> <batch_size> <train_data_size> <train_data_path> <weights_mode> <weights_path> <current_dir> <report_file_name>
 ```
 
 Args list for testing:
@@ -77,15 +77,13 @@ set LOSS=cce
 set EPOCHS=5
 set BATCH_SIZE=128
 set TRAIN_SIZE=60000
-set TEST_SIZE=10000
 set TRAIN_PATH=D:/path/to/digits-mnist_train.csv
-set TEST_PATH=D:/path/to/digits-mnist_test.csv
 set WEIGHTS_MODE=best
 set WEIGHTS_PATH=-
 set CURRENT_DIR=D:/results/are/saved/here
 set REPORT_FILE_NAME=-
 
-%EXE_PATH% %MODE% %LAYER_CONFIG% %OPTIMIZER% %LEARNING_RATE% %LOSS% %EPOCHS% %BATCH_SIZE% %TRAIN_SIZE% %TEST_SIZE% %TRAIN_PATH% %TEST_PATH% %WEIGHTS_MODE% %WEIGHTS_PATH% %CURRENT_DIR% %REPORT_FILE_NAME%
+%EXE_PATH% %MODE% %LAYER_CONFIG% %OPTIMIZER% %LEARNING_RATE% %LOSS% %EPOCHS% %BATCH_SIZE% %TRAIN_SIZE% %TRAIN_PATH% %WEIGHTS_MODE% %WEIGHTS_PATH% %CURRENT_DIR% %REPORT_FILE_NAME%
 ```
 
 Example (`run_test.bat`):

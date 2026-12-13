@@ -41,7 +41,7 @@ void log_arg_error(std::string arg){
     std::cerr << "Usage for mode TRAIN = 1: " << arg << " "
         << "<mode> <layers_conf_string> "
         << "<optimizer> <learning_rate> <loss_function> <epochs> <batch_size> "
-        << "<train_data_size> <test_data_size> <train_data_path> <test_data_path> " 
+        << "<train_data_size> <train_data_path> "
         << "<weights_mode> <weights_path> <current_dir> <report_file_name>\n";
     std::cerr << "Usage for mode TEST = 0: " << arg << " "
         << "<mode> <layers_conf_string> "
@@ -76,7 +76,7 @@ int main(int argc, char* argv[]) {
     int arg_counter = 3;
     
     if (mode == TRAIN) {
-        if (argc != 16) {
+        if (argc != 14) {
             log_arg_error(argv[0]);
             return 1;
         }
@@ -94,10 +94,7 @@ int main(int argc, char* argv[]) {
         int train_data_size = data_split.first;
         float val_fraction  = data_split.second;
 
-        int test_data_size = std::stoi(argv[arg_counter++]);
-        
         std::string train_data = argv[arg_counter++];
-        std::string test_data = argv[arg_counter++];
         
         WeightsMode weights_mode = parse_save_weights_mode(argv[arg_counter++]);
         std::string weights_path = argv[arg_counter++];
@@ -116,9 +113,7 @@ int main(int argc, char* argv[]) {
             batch_size,
             train_data_size,
             val_fraction,
-            test_data_size,
             train_data,
-            test_data,
             weights_mode,
             weights_path,
             current_directory,

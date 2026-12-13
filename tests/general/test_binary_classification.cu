@@ -168,7 +168,7 @@ int main() {
         mkdir(run_dir.c_str(), 0755);
         mkdir((run_dir + "/runs").c_str(), 0755);
 #endif
-        train(&structure, 3, 2, 4, 0.5f, 0, csv_path, "-", WeightsMode::Best,
+        train(&structure, 3, 2, 4, 0.5f, csv_path, WeightsMode::Best,
               "-", run_dir, "binary_validation");
 
         const std::string report_path = run_dir + "/runs/binary_validation.run.json";
@@ -178,8 +178,11 @@ int main() {
         const std::string key = "\"valAccuracy\": ";
         const size_t pos = json.find(key);
         const bool saved = pos != std::string::npos && json.substr(pos + key.size(), 4) != "null";
-        CHECK(saved && json.find("\"testAccuracy\": null") != std::string::npos,
-              "training without test data saves validation accuracy and null test accuracy");
+        CHECK(saved && json.find("\"testAccuracy\"") == std::string::npos &&
+              json.find("\"testDataSize\"") == std::string::npos &&
+              json.find("\"testTargets\"") == std::string::npos &&
+              json.find("\"testGuesses\"") == std::string::npos,
+              "training report saves validation accuracy without test data");
         const auto train_history = read_history(json, "trainAccuracyHistory");
         const auto val_history = read_history(json, "valAccuracyHistory");
         CHECK(train_history.size() == 3 && val_history.size() == 3 &&
@@ -204,20 +207,19 @@ int main() {
                   "reported validation accuracy belongs to the saved best checkpoint");
         }
 
-        train(&structure, 1, 2, 4, 0.0f, 0, csv_path, "-", WeightsMode::Best,
+        train(&structure, 1, 2, 4, 0.0f, csv_path, WeightsMode::Best,
               "-", run_dir, "binary_no_validation");
         const std::string no_val_report = run_dir + "/runs/binary_no_validation.run.json";
         const std::string no_val_checkpoint = run_dir + "/runs/binary_no_validation.bin";
         std::ifstream no_val_file(no_val_report);
         const std::string no_val_json((std::istreambuf_iterator<char>(no_val_file)), std::istreambuf_iterator<char>());
         CHECK(no_val_json.find("\"valAccuracy\": null") != std::string::npos &&
-              no_val_json.find("\"testAccuracy\": null") != std::string::npos &&
               no_val_json.find("\"valLossHistory\": []") != std::string::npos &&
               read_history(no_val_json, "valAccuracyHistory").empty() &&
               read_history(no_val_json, "trainAccuracyHistory").size() == 1,
               "no validation leaves an empty validation accuracy history");
 
-        train(&structure, 2, 2, 4, 0.5f, 0, csv_path, "-", WeightsMode::Final,
+        train(&structure, 2, 2, 4, 0.5f, csv_path, WeightsMode::Final,
               "-", run_dir, "binary_final_validation");
         const std::string final_report = run_dir + "/runs/binary_final_validation.run.json";
         const std::string final_weights = run_dir + "/runs/binary_final_validation.bin";

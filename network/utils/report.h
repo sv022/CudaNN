@@ -11,15 +11,11 @@ void save_report(
     int batch_size,
     int train_data_size,
     float val_fraction,
-    int test_data_size,
-    float test_accuracy,
     float val_accuracy,
     float* train_loss_history,
     float* val_loss_history,
     float* train_accuracy_history,
     float* val_accuracy_history,
-    int* test_targets,
-    int* test_guesses,
     std::string saved_weights,
     std::string report_file_name
 ) {
@@ -27,21 +23,6 @@ void save_report(
         std::cout << "Directory " << current_directory + "/runs" << " does not exits. Try creating it first.\n";
         exit(1);
     }
-
-    std::string json_test_targets = "[";
-    std::string json_test_guesses = "[";
-
-    for (int i = 0; i < test_data_size; ++i) {
-        if (i > 0) {
-            json_test_targets += ", ";
-            json_test_guesses += ", ";
-        }
-        json_test_targets += std::to_string(test_targets[i]);
-        json_test_guesses += std::to_string(test_guesses[i]);
-    }
-    
-    json_test_targets += "]";
-    json_test_guesses += "]";
 
     std::string json_train_loss_history = "[";
     std::string json_val_loss_history = "[";
@@ -81,15 +62,11 @@ void save_report(
         "    \"batchSize\": " + std::to_string(batch_size) + ",\n"
         "    \"trainDataSize\": " + std::to_string(train_data_size) + ",\n"
         "    \"valFraction\": " + std::to_string(val_fraction) + ",\n"
-        "    \"testDataSize\": " + std::to_string(test_data_size) + ",\n"
-        "    \"testAccuracy\": " + (test_data_size > 0 ? std::to_string(test_accuracy) : "null") + ",\n"
         "    \"valAccuracy\": " + (val_accuracy >= 0.0f ? std::to_string(val_accuracy) : "null") + ",\n"
         "    \"trainLossHistory\": " + json_train_loss_history + ",\n"
         "    \"valLossHistory\": " + json_val_loss_history + ",\n"
         "    \"trainAccuracyHistory\": " + json_train_accuracy_history + ",\n"
         "    \"valAccuracyHistory\": " + json_val_accuracy_history + ",\n"
-        "    \"testTargets\": " + json_test_targets + ",\n"
-        "    \"testGuesses\": " + json_test_guesses + ",\n"
         "    \"savedWeights\": " + (saved_weights == "" ? "null" : "\"" + saved_weights + "\"") + "\n"
         "}";
 
