@@ -256,6 +256,7 @@ void DatasetFile::LoadDataCSV() {
 
     std::string line;
     int image_count = 0;
+    const int class_count = output_nodes == 1 ? 2 : output_nodes;
 
     int progress_tick = size / 100;
     if (size < 100) progress_tick = 1;
@@ -270,12 +271,15 @@ void DatasetFile::LoadDataCSV() {
 
         char* next_ptr;
         int label = static_cast<int>(std::strtol(ptr, &next_ptr, 10));
-        if (ptr == next_ptr || label < 0 || label >= output_nodes) {
+        if (ptr == next_ptr || label < 0 || label >= class_count) {
             continue;
         }
 
-        for (int i = 0; i < output_nodes; ++i) {
-            labels[image_count * output_nodes + i] = (i == label) ? 1.0f : 0.0f;
+        if (output_nodes == 1) {
+            labels[image_count] = (float)label;
+        } else {
+            for (int i = 0; i < output_nodes; ++i)
+                labels[image_count * output_nodes + i] = (i == label) ? 1.0f : 0.0f;
         }
 
         int feature_index = 0;
@@ -336,7 +340,8 @@ void DatasetFile::LoadDataBin() {
     if (!f) throw std::runtime_error("DatasetFile: truncated .bin header");
 
     size_t pix = (size_t)w * h * channels;
-    if ((int)pix != input_nodes || (int)n_labels != output_nodes)
+    const int class_count = output_nodes == 1 ? 2 : output_nodes;
+    if ((int)pix != input_nodes || (int)n_labels != class_count)
         throw std::runtime_error("DatasetFile: .bin shape (w*h*c=" + std::to_string(pix) + ", labels=" + std::to_string(n_labels) + ") does not match the network");
 
     std::vector<uint8_t> rec(2 + pix);
@@ -344,12 +349,16 @@ void DatasetFile::LoadDataBin() {
     while (n < size && f.read((char*)rec.data(), rec.size())) {
         uint16_t lab;
         memcpy(&lab, rec.data(), 2);
-        if (lab >= output_nodes) continue;
+        if (lab >= class_count) continue;
         const uint8_t *p = rec.data() + 2;
         float *img = images + (size_t)n * input_nodes;
         for (size_t k = 0; k < pix; ++k) img[k] = p[k] * inv255;
         float *lb = labels + (size_t)n * output_nodes;
-        for (int i = 0; i < output_nodes; ++i) lb[i] = (i == lab) ? 1.0f : 0.0f;
+        if (output_nodes == 1) {
+            lb[0] = (float)lab;
+        } else {
+            for (int i = 0; i < output_nodes; ++i) lb[i] = (i == lab) ? 1.0f : 0.0f;
+        }
         ++n;
     }
     if (n < size)
@@ -359,6 +368,7 @@ void DatasetFile::LoadDataBin() {
 void DatasetFile::LoadDataImages() {
 #if NN_HAS_IMAGES
     std::string root = filepath;
+    const int class_count = output_nodes == 1 ? 2 : output_nodes;
     while (!root.empty() && (root.back() == '/' || root.back() == '\\')) root.pop_back();
     const std::string list_path = root + "/labels.txt";
     
@@ -390,7 +400,7 @@ void DatasetFile::LoadDataImages() {
         const char* num = line.c_str() + sep + 1;
         char* num_end;
         long label = std::strtol(num, &num_end, 10);
-        if (num_end == num || *num_end != '\0' || label < 0 || label >= output_nodes) continue;
+        if (num_end == num || *num_end != '\0' || label < 0 || label >= class_count) continue;
     
         std::string rel = line.substr(0, sep);
         while (!rel.empty() && (rel.back() == ' ' || rel.back() == '\t')) rel.pop_back();
@@ -403,8 +413,12 @@ void DatasetFile::LoadDataImages() {
             continue;
         }
     
-        for (int i = 0; i < output_nodes; ++i)
-            labels[(size_t)image_count * output_nodes + i] = (i == (int)label) ? 1.0f : 0.0f;
+        if (output_nodes == 1) {
+            labels[image_count] = (float)label;
+        } else {
+            for (int i = 0; i < output_nodes; ++i)
+                labels[(size_t)image_count * output_nodes + i] = (i == (int)label) ? 1.0f : 0.0f;
+        }
         paths.push_back(full);
     
         if (image_count % progress_tick == 0) {

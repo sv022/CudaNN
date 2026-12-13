@@ -420,6 +420,11 @@ float NeuralNetwork::test(std::string filePath, int data_size, int* test_targets
 
 
 int NeuralNetwork::getMaxActivationIndex(float *target){
+	if (output_nodes == 1) {
+		if (target[0] < 0.5f) return 0;
+		if (target[0] >= 0.5f) return 1;
+		throw std::runtime_error("Incorrent output values.");
+	}
 	int maxIndex = -1;
 	float maxVal = -1000000;
 	for (unsigned i = 0; i < output_nodes; i++){

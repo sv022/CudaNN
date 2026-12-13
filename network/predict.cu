@@ -68,6 +68,12 @@ void predict(
     std::vector<float> out(model.get_output_nodes());
     model.get_outputs(out.data());
 
+    if (out.size() == 1 && model.get_output_activation() == ActivationType::Sigmoid) {
+        std::cout << "class: " << cls << '\n';
+        std::cout << "probabilities:\n0 " << 1.0f - out[0] << "\n1 " << out[0] << '\n';
+        return;
+    }
+
     const bool is_softmax = (model.get_output_activation() == ActivationType::Softmax);
     std::cout << "class: " << cls << '\n' ;
     const int k = std::min<int>(out.size(), 5);
